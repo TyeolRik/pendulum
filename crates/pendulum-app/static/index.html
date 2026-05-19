@@ -54,7 +54,7 @@ function buildParams() {
     div.innerHTML = `<strong>Node ${i+1}</strong><br>
       <label>L(cm):<input type="number" class="len" value="100" step="1" min="1"></label>
       <label>M(kg):<input type="number" class="mass" value="1" step="0.1" min="0.01"></label>
-      <label>θ(°):<input type="number" class="angle" value="${60 + i*30}" step="1"></label>`;
+      <label>θ(°):<input type="number" class="angle" value="90" step="1"></label>`;
     nodeParams.appendChild(div);
   }
   trails = Array.from({length: N}, () => []);
