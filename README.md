@@ -14,7 +14,7 @@ N중진자의 카오스적 운동을 시뮬레이션하고 시각화하며, 각 
 
 ```bash
 # WSL Fedora 시스템 패키지
-sudo dnf install libxcb-devel libxkbcommon-devel mesa-libGL-devel
+sudo dnf install libxcb-devel libxkbcommon-devel libxkbcommon-x11-devel mesa-libGL-devel
 
 # 빌드 & 실행
 cargo run -p pendulum-app
