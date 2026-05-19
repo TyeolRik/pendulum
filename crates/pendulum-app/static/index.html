@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>N-Pendulum Simulator</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: sans-serif; display: flex; height: 100vh; background: #1a1a2e; color: #eee; }
+#controls { width: 280px; padding: 16px; background: #16213e; overflow-y: auto; }
+#controls h2 { margin-bottom: 12px; }
+#controls label { display: block; margin: 4px 0; font-size: 13px; }
+#controls input { width: 70px; margin-left: 4px; }
+.node-group { background: #1a1a2e; padding: 8px; margin: 6px 0; border-radius: 4px; }
+button { padding: 8px 16px; margin: 4px; cursor: pointer; border: none; border-radius: 4px; font-size: 14px; }
+#startBtn { background: #4caf50; color: #fff; }
+#pauseBtn { background: #ff9800; color: #fff; }
+#resetBtn { background: #f44336; color: #fff; }
+#canvas-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+canvas { background: #0f3460; border-radius: 8px; }
+#info { position: fixed; bottom: 10px; right: 10px; font-size: 12px; color: #888; }
+.trail-opt { margin: 10px 0; }
+</style></head><body>
+<div id="controls">
+  <h2>N-Pendulum</h2>
+  <label>N: <input type="range" id="nSlider" min="1" max="20" value="2"><span id="nVal">2</span></label>
+  <div id="nodeParams"></div>
+  <div class="trail-opt"><label><input type="checkbox" id="trailInf"> 무한 궤적 누적</label></div>
+  <div>
+    <button id="startBtn">▶ 시작</button>
+    <button id="pauseBtn" disabled>⏸ 일시정지</button>
+    <button id="resetBtn" disabled>⏹ 리셋</button>
+  </div>
+  <div id="info"></div>
+</div>
+<div id="canvas-wrap"><canvas id="c" width="700" height="700"></canvas></div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let ws;
+let trails = [];
+let trailTimes = [];
+let simTime = 0;
+let running = false;
+let N = 2;
+
+const nSlider = document.getElementById('nSlider');
+const nVal = document.getElementById('nVal');
+const nodeParams = document.getElementById('nodeParams');
+
+function buildParams() {
+  N = parseInt(nSlider.value);
+  nVal.textContent = N;
+  nodeParams.innerHTML = '';
+  for (let i = 0; i < N; i++) {
+    const div = document.createElement('div');
+    div.className = 'node-group';
+    div.innerHTML = `<strong>Node ${i+1}</strong><br>
+      <label>L(cm):<input type="number" class="len" value="100" step="1" min="1"></label>
+      <label>M(kg):<input type="number" class="mass" value="1" step="0.1" min="0.01"></label>
+      <label>θ(°):<input type="number" class="angle" value="${60 + i*30}" step="1"></label>`;
+    nodeParams.appendChild(div);
+  }
+  trails = Array.from({length: N}, () => []);
+  trailTimes = Array.from({length: N}, () => []);
+}
+
+nSlider.oninput = buildParams;
+buildParams();
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    simTime = data.sim_time;
+    running = data.running;
+    if (data.positions.length > 0) {
+      for (let i = 0; i < data.positions.length; i++) {
+        if (!trails[i]) { trails[i] = []; trailTimes[i] = []; }
+        trails[i].push(data.positions[i]);
+        trailTimes[i].push(simTime);
+      }
+      // Prune if not infinite
+      if (!document.getElementById('trailInf').checked) {
+        const cutoff = simTime - 5.0;
+        for (let i = 0; i < trails.length; i++) {
+          while (trailTimes[i].length > 0 && trailTimes[i][0] < cutoff) {
+            trailTimes[i].shift(); trails[i].shift();
+          }
+        }
+      }
+    }
+    draw(data.positions);
+  };
+}
+
+function getParams() {
+  const lengths = [...document.querySelectorAll('.len')].map(e => parseFloat(e.value));
+  const masses = [...document.querySelectorAll('.mass')].map(e => parseFloat(e.value));
+  const angles = [...document.querySelectorAll('.angle')].map(e => parseFloat(e.value));
+  return { lengths, masses, angles };
+}
+
+document.getElementById('startBtn').onclick = () => {
+  const p = getParams();
+  ws.send(JSON.stringify({cmd:'start', n:N, lengths:p.lengths, masses:p.masses, angles:p.angles}));
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('pauseBtn').disabled = false;
+  document.getElementById('resetBtn').disabled = false;
+  trails = Array.from({length: N}, () => []);
+  trailTimes = Array.from({length: N}, () => []);
+};
+
+document.getElementById('pauseBtn').onclick = () => {
+  if (running) {
+    ws.send(JSON.stringify({cmd:'pause'}));
+    document.getElementById('pauseBtn').textContent = '▶ 재개';
+  } else {
+    ws.send(JSON.stringify({cmd:'resume'}));
+    document.getElementById('pauseBtn').textContent = '⏸ 일시정지';
+  }
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  ws.send(JSON.stringify({cmd:'reset'}));
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('pauseBtn').disabled = true;
+  document.getElementById('resetBtn').disabled = true;
+  document.getElementById('pauseBtn').textContent = '⏸ 일시정지';
+  trails = Array.from({length: N}, () => []);
+  trailTimes = Array.from({length: N}, () => []);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+};
+
+function nodeColor(i, n) {
+  const hue = (i / Math.max(n, 1)) * 360;
+  return `hsl(${hue}, 90%, 60%)`;
+}
+
+function draw(positions) {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  
+  const pivotX = W / 2, pivotY = 80;
+  const totalLen = [...document.querySelectorAll('.len')].reduce((s, e) => s + parseFloat(e.value), 0);
+  const scale = Math.min((H - 120), (W - 100) / 2) / Math.max(totalLen, 1);
+  
+  const toScreen = (x, y) => [pivotX + x * scale, pivotY + y * scale];
+
+  // Draw trails
+  const inf = document.getElementById('trailInf').checked;
+  const n = positions.length;
+  for (let i = 0; i < n; i++) {
+    const color = nodeColor(i, n);
+    for (let j = 0; j < (trails[i]||[]).length; j++) {
+      const [tx, ty] = trails[i][j];
+      const [sx, sy] = toScreen(tx, ty);
+      let alpha = 0.8;
+      if (!inf) {
+        const age = simTime - trailTimes[i][j];
+        alpha = Math.max(0, 1 - age / 5.0) * 0.8;
+      }
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = color.replace('60%)', `60%/${alpha})`).replace('hsl(', 'hsla(');
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // Draw pivot
+  ctx.beginPath();
+  ctx.arc(pivotX, pivotY, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#888';
+  ctx.fill();
+
+  // Draw rods and masses
+  let prevX = pivotX, prevY = pivotY;
+  for (let i = 0; i < positions.length; i++) {
+    const [x, y] = positions[i];
+    const [sx, sy] = toScreen(x, y);
+    ctx.beginPath();
+    ctx.moveTo(prevX, prevY);
+    ctx.lineTo(sx, sy);
+    ctx.strokeStyle = '#ccc';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+    ctx.fillStyle = nodeColor(i, positions.length);
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    prevX = sx; prevY = sy;
+  }
+  
+  document.getElementById('info').textContent = `t=${simTime.toFixed(2)}s`;
+}
+
+connect();
+</script></body></html>

@@ -2,6 +2,7 @@ pub mod lagrangian;
 pub mod integrator;
 
 /// N-pendulum system parameters.
+#[derive(Clone)]
 pub struct PendulumSystem {
     pub n: usize,
     pub lengths: Vec<f64>,  // cm
