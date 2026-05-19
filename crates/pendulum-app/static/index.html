@@ -199,4 +199,34 @@ function draw(positions) {
 }
 
 connect();
+
+// URL params: ?autostart&n=3&lengths=100,80,60&masses=1,0.8,0.5&angles=90,90,90
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.has('n')) {
+  nSlider.value = urlParams.get('n');
+  buildParams();
+}
+if (urlParams.has('lengths')) {
+  urlParams.get('lengths').split(',').forEach((v, i) => {
+    const el = document.querySelectorAll('.len')[i];
+    if (el) el.value = v;
+  });
+}
+if (urlParams.has('masses')) {
+  urlParams.get('masses').split(',').forEach((v, i) => {
+    const el = document.querySelectorAll('.mass')[i];
+    if (el) el.value = v;
+  });
+}
+if (urlParams.has('angles')) {
+  urlParams.get('angles').split(',').forEach((v, i) => {
+    const el = document.querySelectorAll('.angle')[i];
+    if (el) el.value = v;
+  });
+}
+if (urlParams.has('autostart')) {
+  ws.addEventListener('open', () => {
+    setTimeout(() => document.getElementById('startBtn').click(), 100);
+  });
+}
 </script></body></html>
