@@ -6,3 +6,4 @@ edition = "2021"
 [dependencies]
 pendulum-physics = { path = "../pendulum-physics" }
 clap = { version = "4", features = ["derive"] }
+image = "0.25.5"

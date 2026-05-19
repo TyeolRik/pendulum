@@ -111,10 +111,16 @@ cargo run -p pendulum-cli -- --n 10 --time 100 --dt 0.01 --digits binary
 
 ### 비트맵 시각화
 
-`logs/bitmaps/` 에 512×512 grayscale 이미지 저장:
-- `prng_mantissa.png` — 밝기 편향 있으나 노이즈 유사
-- `prng_xor.png` — 세로 줄무늬 패턴 명확
-- `prng_urandom.png` — 균일 노이즈 (참조)
+`--bitmap <path>` 옵션으로 512×512 RGB PNG 생성. 3바이트(R,G,B)가 한 픽셀을 구성.
+
+```bash
+cargo run -p pendulum-prng --release -- --n 10 --mode mantissa --bitmap logs/bitmaps/prng_mantissa.png
+```
+
+`logs/bitmaps/` 에 저장된 결과:
+- `prng_mantissa.png` — 컬러 노이즈, 눈으로는 랜덤 유사하나 PractRand FAIL
+- `prng_xor.png` — 세로 줄무늬 패턴이 RGB에서 명확히 관찰됨
+- `prng_urandom.png` — 균일 컬러 노이즈 (참조)
 
 ---
 

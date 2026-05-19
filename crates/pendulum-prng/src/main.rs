@@ -13,6 +13,12 @@
 //! ## 추출 모드
 //! - **mantissa**: f64 하위 32비트 추출 (가수부의 가장 불안정한 영역)
 //! - **xor**: 연속 프레임 간 좌표의 비트 XOR (차분 기반)
+//!
+//! ## 비트맵 생성
+//! ```bash
+//! ./pendulum-prng --n 10 --mode mantissa --bitmap output.png
+//! ```
+//! 512×512 RGB PNG를 생성. 3바이트(R,G,B)가 한 픽셀.
 
 use clap::{Parser, ValueEnum};
 use pendulum_physics::{PendulumSystem, State, positions};
@@ -46,6 +52,59 @@ struct Args {
     angles: Option<Vec<f64>>,
     #[arg(long, default_value_t = 0.001)]
     dt: f64,
+    /// 비트맵 출력 경로. 지정 시 512×512 RGB PNG 생성 후 종료.
+    #[arg(long)]
+    bitmap: Option<String>,
+}
+
+/// 시뮬레이션에서 raw bytes를 추출하는 제너레이터.
+struct ByteGen {
+    system: PendulumSystem,
+    state: State,
+    dt: f64,
+    mode: Mode,
+    nodes: Vec<usize>,
+    prev_coords: Vec<(f64, f64)>,
+}
+
+impl ByteGen {
+    fn new(system: PendulumSystem, state: State, dt: f64, mode: Mode, nodes: Vec<usize>) -> Self {
+        Self { system, state, dt, mode, nodes, prev_coords: Vec::new() }
+    }
+
+    fn fill(&mut self, out: &mut Vec<u8>, need: usize) {
+        while out.len() < need {
+            self.state = step(&self.system, &self.state, self.dt);
+            let pts = positions(&self.system, &self.state);
+
+            match self.mode {
+                Mode::Mantissa => {
+                    for &nd in &self.nodes {
+                        let (x, y) = pts[nd - 1];
+                        for val in [x, y] {
+                            let bits = val.to_bits();
+                            let chunk = (bits & 0xFFFFFFFF) as u32;
+                            out.extend_from_slice(&chunk.to_be_bytes());
+                        }
+                    }
+                }
+                Mode::Xor => {
+                    if self.prev_coords.is_empty() {
+                        self.prev_coords = pts;
+                        continue;
+                    }
+                    for &nd in &self.nodes {
+                        let (cx, cy) = pts[nd - 1];
+                        let (px, py) = self.prev_coords[nd - 1];
+                        for xor_val in [cx.to_bits() ^ px.to_bits(), cy.to_bits() ^ py.to_bits()] {
+                            out.extend_from_slice(&xor_val.to_be_bytes());
+                        }
+                    }
+                    self.prev_coords = pts;
+                }
+            }
+        }
+    }
 }
 
 fn main() {
@@ -62,80 +121,49 @@ fn main() {
         assert!(nd >= 1 && nd <= n, "node must be 1-{n}");
     }
 
-    let system = PendulumSystem::new(lengths, masses);
-    let mut state = State {
+    let system = PendulumSystem::new(lengths.clone(), masses.clone());
+    let state = State {
         theta: angles_deg.iter().map(|a| a.to_radians()).collect(),
         omega: vec![0.0; n],
     };
 
+    if let Some(path) = args.bitmap {
+        generate_bitmap(system, state, args.dt, args.mode, nodes, &path);
+    } else {
+        stream_stdout(system, state, args.dt, args.mode, nodes);
+    }
+}
+
+/// 512×512 RGB PNG 생성.
+fn generate_bitmap(system: PendulumSystem, state: State, dt: f64, mode: Mode, nodes: Vec<usize>, path: &str) {
+    const SIZE: u32 = 512;
+    let need = (SIZE * SIZE * 3) as usize; // RGB: 3 bytes per pixel
+
+    let mut gen = ByteGen::new(system, state, dt, mode, nodes);
+    let mut bytes = Vec::with_capacity(need);
+    gen.fill(&mut bytes, need);
+
+    let img = image::RgbImage::from_fn(SIZE, SIZE, |x, y| {
+        let idx = ((y * SIZE + x) * 3) as usize;
+        image::Rgb([bytes[idx], bytes[idx + 1], bytes[idx + 2]])
+    });
+
+    img.save(path).expect("Failed to save PNG");
+    eprintln!("Saved {SIZE}×{SIZE} RGB bitmap to {path}");
+}
+
+/// 기존 동작: raw bytes를 stdout으로 무한 출력.
+fn stream_stdout(system: PendulumSystem, state: State, dt: f64, mode: Mode, nodes: Vec<usize>) {
+    let mut gen = ByteGen::new(system, state, dt, mode, nodes);
     let stdout = io::stdout().lock();
     let mut out = BufWriter::new(stdout);
-    let mut prev_coords: Vec<(f64, f64)> = Vec::new();
-    let mut bit_buf: u64 = 0;
-    let mut bit_count: u32 = 0;
 
-    let mut flush_bits = |buf: &mut u64, count: &mut u32, out: &mut BufWriter<_>| -> bool {
-        while *count >= 8 {
-            *count -= 8;
-            let byte = (*buf >> *count) as u8;
-            if out.write_all(&[byte]).is_err() {
-                return false; // SIGPIPE
-            }
-            *buf &= (1u64 << *count) - 1;
-        }
-        true
-    };
-
+    let mut chunk = Vec::with_capacity(8192);
     loop {
-        state = step(&system, &state, args.dt);
-        let pts = positions(&system, &state);
-
-        match args.mode {
-            Mode::Mantissa => {
-                for &nd in &nodes {
-                    let (x, y) = pts[nd - 1];
-                    // f64: sign(1) + exponent(11) + mantissa(52)
-                    // Lower 32 bits of mantissa are most chaotic
-                    for val in [x, y] {
-                        let bits = val.to_bits();
-                        let chunk = (bits & 0xFFFFFFFF) as u32;
-                        bit_buf = (bit_buf << 32) | chunk as u64;
-                        bit_count += 32;
-                        if !flush_bits(&mut bit_buf, &mut bit_count, &mut out) {
-                            return;
-                        }
-                    }
-                }
-            }
-            Mode::Xor => {
-                if prev_coords.is_empty() {
-                    prev_coords = pts;
-                    continue;
-                }
-                for &nd in &nodes {
-                    let (cx, cy) = pts[nd - 1];
-                    let (px, py) = prev_coords[nd - 1];
-                    let xor_x = cx.to_bits() ^ px.to_bits();
-                    let xor_y = cy.to_bits() ^ py.to_bits();
-                    for xor_val in [xor_x, xor_y] {
-                        // Output all 64 bits
-                        // Split into two 32-bit pushes to avoid overflow
-                        let hi = (xor_val >> 32) as u32;
-                        let lo = xor_val as u32;
-                        bit_buf = (bit_buf << 32) | hi as u64;
-                        bit_count += 32;
-                        if !flush_bits(&mut bit_buf, &mut bit_count, &mut out) {
-                            return;
-                        }
-                        bit_buf = (bit_buf << 32) | lo as u64;
-                        bit_count += 32;
-                        if !flush_bits(&mut bit_buf, &mut bit_count, &mut out) {
-                            return;
-                        }
-                    }
-                }
-                prev_coords = pts;
-            }
+        chunk.clear();
+        gen.fill(&mut chunk, 8192);
+        if out.write_all(&chunk).is_err() {
+            return; // SIGPIPE
         }
     }
 }
