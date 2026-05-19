@@ -1,9 +1,18 @@
+//! JSON 로그 기록 모듈.
+//!
+//! 시뮬레이션 프레임마다 각 질점의 물리 좌표를 메모리 버퍼에 누적하고,
+//! 시뮬레이션 종료 시 `logs/{YYYYmmDD-HHmmSS}.json` 파일로 flush한다.
+
 use chrono::Local;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
+/// JSON 로그 기록기.
+///
+/// 매 프레임의 질점 좌표를 메모리에 누적하고,
+/// `flush()` 호출 시 전체를 JSON 파일로 출력한다.
 pub struct Logger {
     buffer: Vec<Value>,
     file_path: PathBuf,

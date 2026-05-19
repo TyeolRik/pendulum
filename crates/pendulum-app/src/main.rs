@@ -1,3 +1,15 @@
+//! # pendulum-app
+//!
+//! N중진자 실시간 시각화 웹 서버.
+//!
+//! axum HTTP 서버가 정적 HTML을 서빙하고, WebSocket으로
+//! 물리 시뮬레이션 프레임 데이터를 브라우저에 전송한다.
+//!
+//! ```bash
+//! cargo run -p pendulum-app
+//! # → http://localhost:8080
+//! ```
+
 mod logger;
 
 use axum::{

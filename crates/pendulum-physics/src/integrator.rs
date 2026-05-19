@@ -1,7 +1,22 @@
+//! 4차 Runge-Kutta (RK4) 수치 적분기.
+//!
+//! N중진자의 상태(각도, 각속도)를 고정 시간 스텝 `dt`만큼 전진시킨다.
+
 use crate::{PendulumSystem, State};
 use crate::lagrangian::accelerations;
 
-/// Advance state by dt using 4th-order Runge-Kutta.
+/// 상태를 dt만큼 전진시킨다 (4차 Runge-Kutta).
+///
+/// 매 스텝마다 Lagrangian 운동 방정식을 4회 평가하여
+/// O(dt⁴) 정확도로 상태를 갱신한다.
+///
+/// # 인자
+/// - `system`: 물리 시스템 파라미터
+/// - `state`: 현재 상태 (θ, ω)
+/// - `dt`: 시간 스텝 (초)
+///
+/// # 반환값
+/// dt 이후의 새 상태.
 pub fn step(system: &PendulumSystem, state: &State, dt: f64) -> State {
     let n = system.n;
 

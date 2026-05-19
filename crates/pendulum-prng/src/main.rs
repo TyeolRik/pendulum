@@ -1,11 +1,30 @@
+//! # pendulum-prng
+//!
+//! N중진자 카오스 궤적 기반 PRNG 실험 도구.
+//!
+//! 물리 시뮬레이션을 실시간 실행하면서 좌표에서 비트를 추출하여
+//! raw bytes를 stdout으로 끝없이 출력한다. `cat /dev/urandom`처럼 동작.
+//!
+//! PractRand나 dieharder에 파이프하여 랜덤성 검증 가능:
+//! ```bash
+//! ./pendulum-prng --n 10 --mode mantissa | practrand-RNG_test stdin
+//! ```
+//!
+//! ## 추출 모드
+//! - **mantissa**: f64 하위 32비트 추출 (가수부의 가장 불안정한 영역)
+//! - **xor**: 연속 프레임 간 좌표의 비트 XOR (차분 기반)
+
 use clap::{Parser, ValueEnum};
 use pendulum_physics::{PendulumSystem, State, positions};
 use pendulum_physics::integrator::step;
 use std::io::{self, Write, BufWriter};
 
+/// 비트 추출 모드.
 #[derive(ValueEnum, Clone, Copy)]
 enum Mode {
+    /// f64 하위 32비트(가수부 끝부분) 추출
     Mantissa,
+    /// 연속 프레임 간 XOR (전체 64비트)
     Xor,
 }
 

@@ -1,3 +1,14 @@
+//! # pendulum-cli
+//!
+//! N중진자 headless 시뮬레이션 → JSON 로그 생성기.
+//!
+//! GUI 없이 터미널에서 실행하여 시뮬레이션 좌표를 JSON 파일로 출력한다.
+//! 좌표 표현은 decimal(십진수), hex(16진수), binary(이진수) 선택 가능.
+//!
+//! ```bash
+//! cargo run -p pendulum-cli -- --n 10 --time 100 --dt 0.01 --digits binary
+//! ```
+
 use clap::{Parser, ValueEnum};
 use chrono::Local;
 use pendulum_physics::{PendulumSystem, State, positions};
@@ -7,6 +18,7 @@ use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
+/// 좌표 출력 형식.
 #[derive(ValueEnum, Clone, Copy)]
 enum Digits {
     Decimal,
@@ -43,6 +55,7 @@ struct Args {
     digits: Digits,
 }
 
+/// f64 값을 지정된 형식으로 변환한다.
 fn format_coord(v: f64, digits: Digits) -> Value {
     match digits {
         Digits::Decimal => json!(v),
