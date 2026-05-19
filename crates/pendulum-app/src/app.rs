@@ -112,6 +112,7 @@ impl PendulumApp {
         }
 
         let pts = positions(system, &s);
+        #[allow(clippy::needless_range_loop)]
         for i in 0..system.n {
             self.trails[i].push(pts[i]);
             self.trail_times[i].push(self.sim_time);

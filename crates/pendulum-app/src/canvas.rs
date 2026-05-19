@@ -73,6 +73,7 @@ pub fn draw_canvas(ui: &mut egui::Ui, app: &mut PendulumApp) {
 
     // Pendulum
     let mut prev = pivot;
+    #[allow(clippy::needless_range_loop)]
     for i in 0..n.min(current_pts.len()) {
         let pos = to_screen(current_pts[i].0, current_pts[i].1);
         let color = node_color(i, n);

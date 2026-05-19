@@ -60,6 +60,7 @@ fn gaussian_solve(a: &[Vec<f64>], b: &[f64]) -> Vec<f64> {
 
         for row in (col + 1)..n {
             let factor = aug[row][col] / pivot;
+            #[allow(clippy::needless_range_loop)]
             for j in col..=n {
                 aug[row][j] -= factor * aug[col][j];
             }
