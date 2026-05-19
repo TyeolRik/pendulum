@@ -7,33 +7,51 @@ pub fn draw_side_panel(ui: &mut egui::Ui, app: &mut PendulumApp) {
 
     let is_setup = app.app_state == AppState::Setup;
 
+    // N input
     ui.horizontal(|ui| {
         ui.label("N:");
-        let mut n = app.params.n;
-        if ui.add_enabled(is_setup, egui::Slider::new(&mut n, 1..=20)).changed() {
-            app.params.n = n;
-            app.params.lengths.resize(n, 100.0);
-            app.params.masses.resize(n, 1.0);
-            app.params.angles_deg.resize(n, 45.0);
+        if is_setup {
+            let mut n = app.params.n;
+            if ui.add(egui::Slider::new(&mut n, 1..=20)).changed() {
+                app.params.n = n;
+                app.params.lengths.resize(n, 100.0);
+                app.params.masses.resize(n, 1.0);
+                app.params.angles_deg.resize(n, 45.0);
+            }
+        } else {
+            ui.label(format!("{}", app.params.n));
         }
     });
     ui.separator();
 
+    // Per-node parameters
     egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
         for i in 0..app.params.n {
             ui.group(|ui| {
                 ui.label(format!("Node {}", i + 1));
                 ui.horizontal(|ui| {
                     ui.label("L(cm):");
-                    ui.add_enabled(is_setup, egui::DragValue::new(&mut app.params.lengths[i]).speed(1.0).range(1.0..=1000.0));
+                    if is_setup {
+                        ui.add(egui::DragValue::new(&mut app.params.lengths[i]).speed(1.0).range(1.0..=1000.0));
+                    } else {
+                        ui.label(format!("{:.1}", app.params.lengths[i]));
+                    }
                 });
                 ui.horizontal(|ui| {
                     ui.label("M(kg):");
-                    ui.add_enabled(is_setup, egui::DragValue::new(&mut app.params.masses[i]).speed(0.1).range(0.01..=100.0));
+                    if is_setup {
+                        ui.add(egui::DragValue::new(&mut app.params.masses[i]).speed(0.1).range(0.01..=100.0));
+                    } else {
+                        ui.label(format!("{:.2}", app.params.masses[i]));
+                    }
                 });
                 ui.horizontal(|ui| {
                     ui.label("θ(°):");
-                    ui.add_enabled(is_setup, egui::DragValue::new(&mut app.params.angles_deg[i]).speed(1.0).range(-360.0..=360.0));
+                    if is_setup {
+                        ui.add(egui::DragValue::new(&mut app.params.angles_deg[i]).speed(1.0).range(-360.0..=360.0));
+                    } else {
+                        ui.label(format!("{:.1}", app.params.angles_deg[i]));
+                    }
                 });
             });
         }
@@ -43,6 +61,7 @@ pub fn draw_side_panel(ui: &mut egui::Ui, app: &mut PendulumApp) {
     ui.checkbox(&mut app.trail_infinite, "무한 궤적 누적");
     ui.separator();
 
+    // Control buttons
     match app.app_state {
         AppState::Setup => {
             if ui.button("▶ 시작").clicked() {
