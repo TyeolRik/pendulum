@@ -26,7 +26,7 @@ pub fn accelerations(
     let mut f = vec![0.0; n];
     for i in 0..n {
         for j in 0..n {
-            f[i] += tail_mass[i.max(j)] * lengths[i] * lengths[j] * omega[j].powi(2) * (theta[i] - theta[j]).sin();
+            f[i] -= tail_mass[i.max(j)] * lengths[i] * lengths[j] * omega[j].powi(2) * (theta[i] - theta[j]).sin();
         }
         f[i] -= tail_mass[i] * g * lengths[i] * theta[i].sin();
     }
