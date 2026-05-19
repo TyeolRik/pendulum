@@ -19,7 +19,7 @@ canvas { background: #0f3460; border-radius: 8px; }
 </style></head><body>
 <div id="controls">
   <h2>N-Pendulum</h2>
-  <label>N: <input type="range" id="nSlider" min="1" max="20" value="2"><span id="nVal">2</span></label>
+  <label>N: <input type="number" id="nSlider" min="1" max="20" value="2" style="width:50px"></label>
   <div id="nodeParams"></div>
   <div class="trail-opt"><label><input type="checkbox" id="trailInf"> 무한 궤적 누적</label></div>
   <div>
@@ -42,12 +42,11 @@ let running = false;
 let N = 2;
 
 const nSlider = document.getElementById('nSlider');
-const nVal = document.getElementById('nVal');
 const nodeParams = document.getElementById('nodeParams');
 
 function buildParams() {
-  N = parseInt(nSlider.value);
-  nVal.textContent = N;
+  N = Math.max(1, Math.min(20, parseInt(nSlider.value) || 1));
+  nSlider.value = N;
   nodeParams.innerHTML = '';
   for (let i = 0; i < N; i++) {
     const div = document.createElement('div');
@@ -63,6 +62,7 @@ function buildParams() {
 }
 
 nSlider.oninput = buildParams;
+nSlider.onchange = buildParams;
 buildParams();
 
 function connect() {
