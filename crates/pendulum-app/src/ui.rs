@@ -9,13 +9,12 @@ pub fn draw_side_panel(ui: &mut egui::Ui, app: &mut PendulumApp) {
 
     ui.horizontal(|ui| {
         ui.label("N:");
-        let mut n = app.params.n as u32;
-        if ui.add_enabled(is_setup, egui::DragValue::new(&mut n).range(1..=20)).changed() {
-            let new_n = n as usize;
-            app.params.n = new_n;
-            app.params.lengths.resize(new_n, 100.0);
-            app.params.masses.resize(new_n, 1.0);
-            app.params.angles_deg.resize(new_n, 45.0);
+        let mut n = app.params.n;
+        if ui.add_enabled(is_setup, egui::Slider::new(&mut n, 1..=20)).changed() {
+            app.params.n = n;
+            app.params.lengths.resize(n, 100.0);
+            app.params.masses.resize(n, 1.0);
+            app.params.angles_deg.resize(n, 45.0);
         }
     });
     ui.separator();
